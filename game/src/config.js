@@ -1,0 +1,114 @@
+// Lantern Labyrinth — shared configuration: stage geometry, the dusk palette,
+// level definitions and tuning constants every other module reads.
+
+/** Logical stage size. The canvas scales to fit the window, keeping this aspect. */
+export const STAGE = { width: 1280, height: 480 };
+
+/** The maze viewport occupies the left of the stage; the HUD panel the right. */
+export const VIEW = { x: 0, y: 0, width: 896, height: 480 };
+export const PANEL = { x: 896, y: 0, width: 384, height: 480 };
+
+/** World units: one maze cell is one unit; the camera renders TILE px per cell. */
+export const TILE = 46;
+
+/** Player glide speed in cells per second, and wisp patrol speed. */
+export const PLAYER_SPEED = 5.4;
+export const WISP_SPEED = 1.55;
+
+/** How far (in cells) the lantern reveals the map around the player. */
+export const REVEAL_RADIUS = 2.35;
+
+/** Seconds of oil an oil flask restores, and seconds a wisp touch burns away. */
+export const OIL_FLASK_SECONDS = 14;
+export const WISP_OIL_PENALTY = 7;
+
+/** Score values. */
+export const SCORE = { firefly: 100, oilFlask: 25, oilSecondBonus: 10, stepParBonus: 5 };
+
+/**
+ * The dusk palette: deep indigo night, teal hedge-stone walls, warm amber
+ * lantern light, emerald exit glow. Every colour the renderer uses is named
+ * here so the whole game stays in one cohesive family.
+ */
+export const PALETTE = {
+  night: '#070b1d',
+  nightDeep: '#0a1130',
+  floorA: '#233a5e',
+  floorB: '#1d3252',
+  floorSpeck: 'rgba(150,180,220,0.10)',
+  pathWear: 'rgba(255,205,130,0.07)',
+  wallBody: '#1d5049',
+  wallBodyDark: '#0f2e2c',
+  wallTop: '#357d64',
+  wallTopLight: '#4da37e',
+  wallEdge: 'rgba(190,255,215,0.20)',
+  moss: 'rgba(120,220,160,0.25)',
+  stone: 'rgba(170,200,215,0.16)',
+  amber: '#ffb84d',
+  amberBright: '#ffd98a',
+  amberDeep: '#e07f2e',
+  firefly: '#ffe9a3',
+  exitGlow: '#5ff2c0',
+  exitDeep: '#0f7a5c',
+  wisp: '#b79cff',
+  wispDeep: '#6a4fd0',
+  cloak: '#c94f3d',
+  cloakDark: '#8f3226',
+  skin: '#f2c79b',
+  panelBg: '#101a38',
+  panelBgDeep: '#0b1229',
+  panelBorder: 'rgba(255,190,90,0.35)',
+  parchment: '#f4e3bb',
+  parchmentDim: '#c9b48a',
+  ink: '#eaf0ff',
+  inkDim: '#93a5cc',
+  danger: '#ff7a6b',
+  mapFloor: '#2a4470',
+  mapWall: '#57b98a',
+  mapUnexplored: '#0d1734',
+};
+
+/** Font stacks — system fonts only, so the game loads nothing from the network. */
+export const FONTS = {
+  display: 'Georgia, "Times New Roman", serif',
+  ui: '"Segoe UI", system-ui, -apple-system, sans-serif',
+};
+
+/**
+ * Level table: each labyrinth grows, the night deepens (lantern radius
+ * shrinks), wisps multiply and the oil budget tightens relative to size.
+ * Levels past the table keep scaling from the last row's formula.
+ */
+export const LEVELS = [
+  { name: 'The Hedge Gate', cols: 17, rows: 12, oilSeconds: 80, fireflies: 10, oilFlasks: 3, wisps: 0, lanternRadius: 360 },
+  { name: 'Firefly Hollow', cols: 21, rows: 14, oilSeconds: 95, fireflies: 14, oilFlasks: 4, wisps: 1, lanternRadius: 340 },
+  { name: 'The Sunken Court', cols: 25, rows: 16, oilSeconds: 110, fireflies: 18, oilFlasks: 4, wisps: 2, lanternRadius: 320 },
+  { name: 'Wispwood', cols: 29, rows: 18, oilSeconds: 125, fireflies: 22, oilFlasks: 5, wisps: 3, lanternRadius: 300 },
+  { name: 'The Midnight Deep', cols: 33, rows: 20, oilSeconds: 140, fireflies: 26, oilFlasks: 6, wisps: 4, lanternRadius: 285 },
+];
+
+/** Level definition for a 1-based level number, scaling past the table. */
+export function levelDefinition(levelNumber) {
+  if (levelNumber <= LEVELS.length) return LEVELS[levelNumber - 1];
+  const extra = levelNumber - LEVELS.length;
+  const last = LEVELS[LEVELS.length - 1];
+  return {
+    name: `The Midnight Deep ${extra + 1}`,
+    cols: last.cols + extra * 4,
+    rows: last.rows + extra * 2,
+    oilSeconds: last.oilSeconds + extra * 15,
+    fireflies: last.fireflies + extra * 4,
+    oilFlasks: last.oilFlasks + extra,
+    wisps: last.wisps + extra,
+    lanternRadius: Math.max(240, last.lanternRadius - extra * 10),
+  };
+}
+
+/** Format a duration in seconds as m:ss.t for the HUD timer. */
+export function formatClock(totalSeconds) {
+  const safe = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safe / 60);
+  const seconds = Math.floor(safe % 60);
+  const tenths = Math.floor((safe * 10) % 10);
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${tenths}`;
+}
