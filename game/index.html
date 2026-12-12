@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Labyrinth — a maze game</title>
+<meta name="description" content="Carry a lantern through a procedurally generated dusk labyrinth. Find the glowing exit gate before your oil runs out, gather fireflies, and watch the map fill in as you explore.">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #070b1d;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(1200px 500px at 30% 20%, #16224d 0%, transparent 60%),
+      radial-gradient(900px 480px at 85% 90%, #0d2f38 0%, transparent 55%),
+      #070b1d;
+  }
+  #stage {
+    display: block;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 190, 90, 0.14);
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1280" height="480" aria-label="Lantern Labyrinth game canvas"></canvas>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
