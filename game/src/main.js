@@ -155,11 +155,11 @@ function drainEvents(run) {
   }
 }
 
-/** Fit the canvas into the window at the stage's 1280×480 aspect. */
+/** Fit the canvas into the window at the stage's 1280×800 aspect. */
 function fitCanvasToWindow() {
   if (options.shot) {
     // Screenshot staging: pin the canvas to exactly the stage size so a
-    // 1280x480 capture is full-bleed with no letterbox margins.
+    // 1280x800 capture is full-bleed with no letterbox margins.
     document.body.style.display = 'block';
     canvas.style.width = `${STAGE.width}px`;
     canvas.style.height = `${STAGE.height}px`;
@@ -208,7 +208,7 @@ function stageScreenshot(shot) {
     game.level = 2;
     game.totalScore = 850;
     game.run = createRun(2, game.seed);
-    stageExploration(game.run, 0.62);
+    stageExploration(game.run, 0.8);
     game.screen = 'map';
   } else if (shot === 'end') {
     game.level = 1;
