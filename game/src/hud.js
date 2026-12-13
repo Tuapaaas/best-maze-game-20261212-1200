@@ -24,7 +24,7 @@ export function roundedRect(ctx, x, y, width, height, radius) {
 /** Small caps label used above HUD values. */
 function drawLabel(ctx, text, x, y, colour = PALETTE.parchmentDim) {
   ctx.fillStyle = colour;
-  ctx.font = `700 10px ${FONTS.ui}`;
+  ctx.font = `700 11.5px ${FONTS.ui}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(text.toUpperCase(), x, y);
@@ -98,8 +98,18 @@ export function drawMinimap(ctx, run, boxX, boxY, boxWidth, boxHeight, { large =
   ctx.textBaseline = 'middle';
   ctx.fillText('⌂', originX + (maze.start.col + 0.5) * cell, originY + (maze.start.row + 0.5) * cell + 0.5);
 
-  // Exit gate diamond — only once its cell has been explored.
-  if (isExplored(run, maze.exit.col, maze.exit.row)) {
+  // Golden breadcrumb trail on the chart, matching the maze view.
+  if (run.trail) {
+    ctx.fillStyle = 'rgba(255,205,110,0.9)';
+    for (const cellData of run.trail) {
+      ctx.beginPath();
+      ctx.arc(originX + (cellData.col + 0.5) * cell, originY + (cellData.row + 0.5) * cell, Math.max(1.3, cell * 0.13), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Exit gate diamond — the way out is always marked on the chart.
+  {
     const ex = originX + (maze.exit.col + 0.5) * cell;
     const ey = originY + (maze.exit.row + 0.5) * cell;
     const r = Math.max(3, cell * 0.34);
@@ -181,17 +191,20 @@ function drawCompass(ctx, run, centreX, centreY, radius) {
 
 /** One stat box: label on top, big value beneath. */
 function drawStatBox(ctx, x, y, width, label, value, valueColour = PALETTE.ink) {
-  roundedRect(ctx, x, y, width, 46, 7);
+  roundedRect(ctx, x, y, width, 66, 9);
   ctx.fillStyle = 'rgba(255,255,255,0.045)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,190,90,0.16)';
   ctx.lineWidth = 1;
   ctx.stroke();
-  drawLabel(ctx, label, x + 9, y + 16);
-  ctx.fillStyle = valueColour;
-  ctx.font = `700 19px ${FONTS.ui}`;
+  ctx.fillStyle = PALETTE.parchmentDim;
+  ctx.font = `700 11px ${FONTS.ui}`;
   ctx.textAlign = 'left';
-  ctx.fillText(value, x + 9, y + 39);
+  ctx.fillText(label.toUpperCase(), x + 12, y + 21);
+  ctx.fillStyle = valueColour;
+  ctx.font = `800 28px ${FONTS.ui}`;
+  ctx.textAlign = 'left';
+  ctx.fillText(value, x + 12, y + 55);
 }
 
 /** The lantern-oil gauge: a flame icon and a draining amber bar. */
@@ -274,79 +287,77 @@ export function drawPanel(ctx, run, meta, animTime) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = PALETTE.parchment;
-  ctx.font = `700 25px ${FONTS.display}`;
-  ctx.fillText('Lantern Labyrinth', innerX, 36);
+  ctx.font = `700 30px ${FONTS.display}`;
+  ctx.fillText('Lantern Labyrinth', innerX, 46);
   ctx.fillStyle = PALETTE.inkDim;
-  ctx.font = `600 12px ${FONTS.ui}`;
-  ctx.fillText(`Level ${run.levelNumber} · ${run.definition.name}`, innerX, 56);
+  ctx.font = `600 13px ${FONTS.ui}`;
+  ctx.fillText(`Level ${run.levelNumber} · ${run.definition.name}`, innerX, 72);
   ctx.textAlign = 'right';
   ctx.fillStyle = meta.muted ? PALETTE.danger : PALETTE.inkDim;
   ctx.font = `600 11px ${FONTS.ui}`;
-  ctx.fillText(meta.muted ? 'muted (M)' : 'sound on (M)', x + width - pad, 36);
+  ctx.fillText(meta.muted ? 'muted (M)' : 'sound on (M)', x + width - pad, 46);
   ctx.textAlign = 'left';
 
-  drawOilGauge(ctx, run, innerX, 72, innerWidth, animTime);
+  drawOilGauge(ctx, run, innerX, 92, innerWidth, animTime);
 
-  // Timed and counted: clock, steps, score, fireflies.
-  const statY = 104;
-  const gap = 8;
-  const statWidth = (innerWidth - gap * 3) / 4;
-  drawStatBox(ctx, innerX, statY, statWidth, 'Time', formatClock(run.elapsedSeconds));
-  drawStatBox(ctx, innerX + (statWidth + gap), statY, statWidth, 'Steps', String(run.steps));
-  drawStatBox(ctx, innerX + (statWidth + gap) * 2, statY, statWidth, 'Score', String(meta.totalScore + run.score), PALETTE.amberBright);
+  // Timed and counted: clock, steps, score, fireflies — big and readable.
+  const statY = 136;
+  const gap = 10;
+  const statWidth = (innerWidth - gap) / 2;
+  drawStatBox(ctx, innerX, statY, statWidth, '⏱ Time', formatClock(run.elapsedSeconds));
+  drawStatBox(ctx, innerX + statWidth + gap, statY, statWidth, 'Steps', String(run.steps));
+  drawStatBox(ctx, innerX, statY + 76, statWidth, 'Score', String(meta.totalScore + run.score), PALETTE.amberBright);
   drawStatBox(
-    ctx, innerX + (statWidth + gap) * 3, statY, statWidth, 'Fireflies',
+    ctx, innerX + statWidth + gap, statY + 76, statWidth, '✦ Fireflies',
     `${run.firefliesCollected}/${run.fireflies.length}`, PALETTE.firefly,
   );
 
-  // The map that fills as you go.
-  const mapLabelY = 172;
+  // The map that fills as you go — full panel width now.
+  const mapLabelY = 308;
   drawLabel(ctx, 'Map — fills as you explore', innerX, mapLabelY);
   ctx.fillStyle = PALETTE.inkDim;
-  ctx.font = `600 11px ${FONTS.ui}`;
+  ctx.font = `600 12px ${FONTS.ui}`;
   ctx.textAlign = 'right';
   ctx.fillText(`${Math.round(exploredFraction(run) * 100)}% charted`, innerX + innerWidth, mapLabelY);
   ctx.textAlign = 'left';
-  drawMinimap(ctx, run, innerX, mapLabelY + 10, innerWidth - 74, 158);
-  drawCompass(ctx, run, innerX + innerWidth - 33, mapLabelY + 66, 30);
+  drawMinimap(ctx, run, innerX, mapLabelY + 12, innerWidth, 262);
 
-  // Legend.
-  const legendY = 366;
+  // Compass + legend row beneath the map.
+  drawCompass(ctx, run, innerX + 38, 640, 34);
   const legend = [
-    { colour: PALETTE.amberBright, text: 'you' },
-    { colour: PALETTE.exitGlow, text: 'exit gate' },
+    { colour: PALETTE.amberBright, text: 'you + gold trail' },
+    { colour: PALETTE.exitGlow, text: 'exit gate ◆' },
     { colour: PALETTE.firefly, text: 'firefly +100' },
-    { colour: PALETTE.amber, text: 'oil +14s' },
-    { colour: PALETTE.wisp, text: 'wisp −7s' },
+    { colour: PALETTE.amber, text: 'oil flask +14s' },
+    { colour: PALETTE.wisp, text: 'wisp −7s oil' },
   ];
-  let legendX = innerX;
   ctx.textAlign = 'left';
-  ctx.font = `600 10.5px ${FONTS.ui}`;
-  for (const item of legend) {
+  ctx.font = `600 12.5px ${FONTS.ui}`;
+  legend.forEach((item, index) => {
+    const ly = 606 + index * 20;
     ctx.fillStyle = item.colour;
     ctx.beginPath();
-    ctx.arc(legendX + 4, legendY - 3.5, 3.6, 0, Math.PI * 2);
+    ctx.arc(innerX + 96, ly - 4, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = PALETTE.inkDim;
-    ctx.fillText(item.text, legendX + 11, legendY);
-    legendX += 17 + ctx.measureText(item.text).width + 9;
-  }
+    ctx.fillText(item.text, innerX + 108, ly);
+  });
 
   // Controls reminder.
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.inkDim;
-  ctx.font = `500 11.5px ${FONTS.ui}`;
+  ctx.font = `500 12.5px ${FONTS.ui}`;
   const controls = [
-    'Move: WASD / arrow keys, or click a path',
-    'Tab: big map   ·   P: pause   ·   R: restart level',
+    'Move: WASD / arrows, or click a path',
+    'Tab: big map · P: pause · R: restart',
     'Reach the glowing gate before the oil dies.',
   ];
   controls.forEach((line, index) => {
-    ctx.fillText(line, innerX, 392 + index * 19);
+    ctx.fillText(line, innerX, 722 + index * 20);
   });
 
   // Seed footer.
   ctx.fillStyle = 'rgba(147,165,204,0.55)';
-  ctx.font = `500 10px ${FONTS.ui}`;
-  ctx.fillText(`seed ${meta.seed} · a new labyrinth every level`, innerX, 462);
+  ctx.font = `500 10.5px ${FONTS.ui}`;
+  ctx.fillText(`seed ${meta.seed} · a new labyrinth every level`, innerX, 788);
 }
