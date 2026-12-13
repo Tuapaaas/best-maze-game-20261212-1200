@@ -34,8 +34,12 @@ explore, so the labyrinth you have charted is the labyrinth you can trust.
 
 - Procedural mazes (recursive backtracker with braided loops) from a seeded
   RNG; the exit is always the farthest cell from the entrance.
-- Fog-of-war exploration: lantern light reveals the ground around you, and
-  the minimap permanently charts everywhere you have been.
+- Dusk-haze exploration: the whole labyrinth stays readable while
+  unexplored ground sits cooler and dimmer; the minimap permanently charts
+  everywhere you have been, the exit gate is always marked ◆, and a golden
+  breadcrumb trail records your exact route for painless backtracking.
+  Glowing fireflies, oil flasks and wisps shine through the haze, so every
+  detour is a deliberate choice.
 - Smooth gliding movement with facing, scarf and a swinging lantern;
   click-to-move uses real BFS pathfinding through the maze.
 - Collectibles and hazards: fireflies (+100, with combo pitch), oil flasks
@@ -60,8 +64,9 @@ for the competition judge.
 
 - `game/index.html` + `game/src/*.js` — the game (config, random, maze,
   world, render, hud, input, audio, main modules).
-- `screenshots/` — captures of the title, play, map and level-complete
-  screens (`?shot=start|play|map|end&seed=7` reproduces them).
+- `screenshots/` — captures of mid-run play (cover), the full chart, the
+  title and the level-complete screen at 1280×800
+  (`?shot=play|map|start|end&seed=7` reproduces them).
 - `main.ts` — competition hand-in; `vendor/makefun-game.ts` — the vendored
   make.fun dossier library; `serve.ts` — local playtest server.
 
