@@ -50,7 +50,7 @@ function copyIntoOutput(name: string): void {
 }
 
 /** The screenshots this entry ships, in cover-first order (see shots.json). */
-const screenshotNames = ['1-start.jpg', '2-play.jpg', '3-map.jpg', '4-end.jpg'];
+const screenshotNames = ['1-play.jpg', '2-map.jpg', '3-start.jpg', '4-end.jpg'];
 
 /**
  * Hand the entry in: stage game/ and screenshots/ in the output directory
