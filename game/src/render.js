@@ -11,10 +11,10 @@ import { exploredFraction, isExplored } from './world.js';
 
 /** Clickable button rectangles, shared with main.js hit-testing. */
 export const BUTTONS = {
-  start: { x: 318, y: 386, width: 260, height: 52 },
-  nextLevel: { x: 318, y: 360, width: 260, height: 50 },
-  retry: { x: 318, y: 360, width: 260, height: 50 },
-  resume: { x: 318, y: 300, width: 260, height: 50 },
+  start: { x: 308, y: 520, width: 280, height: 58 },
+  nextLevel: { x: 308, y: 556, width: 280, height: 56 },
+  retry: { x: 308, y: 556, width: 280, height: 56 },
+  resume: { x: 308, y: 428, width: 280, height: 56 },
 };
 
 /** Camera: centres the player in the maze viewport, clamped to the maze. */
@@ -175,15 +175,51 @@ function drawFog(ctx, run, camera, bounds) {
     for (let col = bounds.firstCol; col <= bounds.lastCol; col++) {
       const distance = Math.hypot(col + 0.5 - run.player.x, row + 0.5 - run.player.y);
       const explored = isExplored(run, col, row);
+      // Dusk haze, not darkness: the whole labyrinth's structure stays
+      // readable, unexplored ground merely sits cooler and dimmer.
       let alpha;
-      if (!explored) alpha = 0.68;
+      if (!explored) alpha = 0.30;
       else if (distance < 2.6) alpha = 0;
-      else alpha = Math.min(0.42, 0.10 + (distance - 2.6) * 0.07);
+      else alpha = Math.min(0.16, 0.04 + (distance - 2.6) * 0.025);
       if (alpha <= 0.01) continue;
       ctx.fillStyle = `rgba(5,8,24,${alpha})`;
       ctx.fillRect(col * TILE - camera.x - 1, row * TILE - camera.y - 1, TILE + 2, TILE + 2);
     }
   }
+}
+
+/**
+ * Golden breadcrumb trail: a dotted ribbon through every walked cell,
+ * brightest near the player, so the route taken (and dead ends tried)
+ * reads at a glance and backtracking is painless.
+ */
+function drawTrail(ctx, run, camera) {
+  if (!run.trail || run.trail.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Soft under-glow ribbon.
+  ctx.strokeStyle = 'rgba(255,190,90,0.28)';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  run.trail.forEach((cell, index) => {
+    const x = (cell.col + 0.5) * TILE - camera.x;
+    const y = (cell.row + 0.5) * TILE - camera.y;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  // Bright dotted core, one dot per walked cell.
+  run.trail.forEach((cell, index) => {
+    const x = (cell.col + 0.5) * TILE - camera.x;
+    const y = (cell.row + 0.5) * TILE - camera.y;
+    const recency = index / run.trail.length;
+    ctx.fillStyle = `rgba(255,217,138,${0.45 + recency * 0.55})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 /** The exit gate: stone arch, emerald portal, runes, beacon of light. */
@@ -194,25 +230,35 @@ function drawExitGate(ctx, run, camera, animTime) {
   if (cx < -90 || cy < -140 || cx > VIEW.width + 90 || cy > VIEW.height + 90) return;
   const pulse = 0.75 + Math.sin(animTime * 2.4) * 0.25;
 
-  // Light spill and beacon beam (visible through fog — worth finding).
-  const spill = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120);
-  spill.addColorStop(0, `rgba(95,242,192,${0.34 * pulse})`);
+  // Light spill and a tall beacon pillar (visible across the whole maze —
+  // the way out is never in doubt, reaching it is the puzzle).
+  const spill = ctx.createRadialGradient(cx, cy, 0, cx, cy, 150);
+  spill.addColorStop(0, `rgba(95,242,192,${0.42 * pulse})`);
   spill.addColorStop(1, 'rgba(95,242,192,0)');
   ctx.fillStyle = spill;
   ctx.beginPath();
-  ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 150, 0, Math.PI * 2);
   ctx.fill();
-  const beam = ctx.createLinearGradient(0, cy - 190, 0, cy);
+  const beam = ctx.createLinearGradient(0, cy - 340, 0, cy);
   beam.addColorStop(0, 'rgba(95,242,192,0)');
-  beam.addColorStop(1, `rgba(95,242,192,${0.20 * pulse})`);
+  beam.addColorStop(1, `rgba(95,242,192,${0.30 * pulse})`);
   ctx.fillStyle = beam;
   ctx.beginPath();
-  ctx.moveTo(cx - 7, cy - 8);
-  ctx.lineTo(cx + 7, cy - 8);
-  ctx.lineTo(cx + 20, cy - 190);
-  ctx.lineTo(cx - 20, cy - 190);
+  ctx.moveTo(cx - 8, cy - 8);
+  ctx.lineTo(cx + 8, cy - 8);
+  ctx.lineTo(cx + 26, cy - 340);
+  ctx.lineTo(cx - 26, cy - 340);
   ctx.closePath();
   ctx.fill();
+  // EXIT label above the arch so the goal reads instantly.
+  ctx.save();
+  ctx.shadowColor = 'rgba(95,242,192,0.9)';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#c9ffe9';
+  ctx.font = `800 15px ${FONTS.ui}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('✦ EXIT ✦', cx, cy - 52);
+  ctx.restore();
 
   // Rising motes in the beam.
   for (let i = 0; i < 9; i++) {
@@ -632,10 +678,10 @@ function drawLanternLight(ctx, run, playerScreen, animTime) {
     playerScreen.x, playerScreen.y, radius * 0.18,
     playerScreen.x, playerScreen.y, radius,
   );
-  gradient.addColorStop(0, 'rgba(255,190,90,0.13)');
-  gradient.addColorStop(0.45, 'rgba(255,170,70,0.05)');
-  gradient.addColorStop(0.72, 'rgba(6,9,26,0.20)');
-  gradient.addColorStop(1, 'rgba(4,6,20,0.58)');
+  gradient.addColorStop(0, 'rgba(255,190,90,0.16)');
+  gradient.addColorStop(0.45, 'rgba(255,170,70,0.06)');
+  gradient.addColorStop(0.72, 'rgba(6,9,26,0.07)');
+  gradient.addColorStop(1, 'rgba(4,6,20,0.24)');
   ctx.fillStyle = gradient;
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.width, VIEW.height);
 
@@ -685,24 +731,22 @@ function drawWorld(ctx, run, animTime) {
   ctx.textAlign = 'center';
   ctx.fillText('⌂', startX, startY + 13);
 
+  drawTrail(ctx, run, camera);
   drawWalls(ctx, run, camera, bounds.segments);
   drawFog(ctx, run, camera, bounds);
   drawExitGate(ctx, run, camera, animTime);
 
-  // Collectibles only where the map has been explored (or very near).
-  const nearPlayer = (col, row) => Math.hypot(col + 0.5 - run.player.x, row + 0.5 - run.player.y) < 3.2;
+  // Glowing things shine through the dusk haze: fireflies, oil flasks and
+  // wisps are visible across the maze, so every detour is a real choice.
   for (const firefly of run.fireflies) {
     if (firefly.collected) continue;
-    if (!isExplored(run, firefly.col, firefly.row) && !nearPlayer(firefly.col, firefly.row)) continue;
     drawFirefly(ctx, (firefly.col + 0.5) * TILE - camera.x, (firefly.row + 0.5) * TILE - camera.y, animTime, firefly.phase);
   }
   for (const flask of run.oilFlasks) {
     if (flask.collected) continue;
-    if (!isExplored(run, flask.col, flask.row) && !nearPlayer(flask.col, flask.row)) continue;
     drawOilFlask(ctx, (flask.col + 0.5) * TILE - camera.x, (flask.row + 0.5) * TILE - camera.y, animTime, flask.phase);
   }
   for (const wisp of run.wisps) {
-    if (!isExplored(run, wisp.col, wisp.row) && !nearPlayer(wisp.col, wisp.row)) continue;
     drawWisp(ctx, wisp.x * TILE - camera.x, wisp.y * TILE - camera.y, animTime, wisp.phase);
   }
 
@@ -717,7 +761,7 @@ function drawWorld(ctx, run, animTime) {
     VIEW.width / 2, VIEW.height / 2, VIEW.width * 0.72,
   );
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(2,4,14,0.5)');
+  vignette.addColorStop(1, 'rgba(2,4,14,0.26)');
   ctx.fillStyle = vignette;
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.width, VIEW.height);
 
@@ -790,27 +834,27 @@ function drawTitleScreen(ctx, run, meta, animTime, hover) {
   ctx.textAlign = 'center';
   // Eyebrow.
   ctx.fillStyle = PALETTE.amberBright;
-  ctx.font = `700 13px ${FONTS.ui}`;
-  ctx.fillText('✦  A  M A Z E  O F  D U S K  &  F I R E F L I E S  ✦', VIEW.width / 2, 64);
+  ctx.font = `700 14px ${FONTS.ui}`;
+  ctx.fillText('✦  A  M A Z E  O F  D U S K  &  F I R E F L I E S  ✦', VIEW.width / 2, 148);
   // Title with warm glow.
   ctx.save();
   ctx.shadowColor = 'rgba(255,170,60,0.75)';
   ctx.shadowBlur = 30;
   ctx.fillStyle = PALETTE.parchment;
-  ctx.font = `700 74px ${FONTS.display}`;
-  ctx.fillText('Lantern Labyrinth', VIEW.width / 2, 140);
+  ctx.font = `700 84px ${FONTS.display}`;
+  ctx.fillText('Lantern Labyrinth', VIEW.width / 2, 238);
   ctx.restore();
   ctx.fillStyle = PALETTE.amber;
-  ctx.fillRect(VIEW.width / 2 - 190, 170, 380, 2);
+  ctx.fillRect(VIEW.width / 2 - 210, 272, 420, 2);
   ctx.fillStyle = PALETTE.amberBright;
-  ctx.font = `700 15px ${FONTS.ui}`;
-  ctx.fillText('✦', VIEW.width / 2, 176);
+  ctx.font = `700 16px ${FONTS.ui}`;
+  ctx.fillText('✦', VIEW.width / 2, 279);
 
   ctx.fillStyle = '#dbe6ff';
-  ctx.font = `500 17px ${FONTS.ui}`;
-  ctx.fillText('Carry your lantern through the hedge-maze at dusk.', VIEW.width / 2, 204);
-  ctx.fillText('Find the glowing exit gate before your oil runs out —', VIEW.width / 2, 228);
-  ctx.fillText('gather fireflies, dodge the wisps, and chart the map as you go.', VIEW.width / 2, 252);
+  ctx.font = `500 19px ${FONTS.ui}`;
+  ctx.fillText('Carry your lantern through the hedge-maze at dusk.', VIEW.width / 2, 316);
+  ctx.fillText('Find the glowing exit gate before your oil runs out —', VIEW.width / 2, 346);
+  ctx.fillText('gather fireflies, dodge the wisps, and chart the map as you go.', VIEW.width / 2, 376);
 
   // How-to chips.
   const chips = [
@@ -824,24 +868,24 @@ function drawTitleScreen(ctx, run, meta, animTime, hover) {
   const chipsX = VIEW.width / 2 - (chipWidth * 4 + chipGap * 3) / 2;
   chips.forEach((chip, index) => {
     const cx = chipsX + index * (chipWidth + chipGap);
-    roundedRect(ctx, cx, 272, chipWidth, 54, 11);
+    roundedRect(ctx, cx, 406, chipWidth, 62, 11);
     ctx.fillStyle = 'rgba(12,20,48,0.82)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,190,90,0.35)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.font = `400 20px ${FONTS.ui}`;
+    ctx.font = `400 22px ${FONTS.ui}`;
     ctx.fillStyle = PALETTE.parchment;
-    ctx.fillText(chip.icon, cx + chipWidth / 2, 298);
-    ctx.font = `600 12.5px ${FONTS.ui}`;
+    ctx.fillText(chip.icon, cx + chipWidth / 2, 436);
+    ctx.font = `600 13px ${FONTS.ui}`;
     ctx.fillStyle = '#c7d4f5';
-    ctx.fillText(chip.text, cx + chipWidth / 2, 317);
+    ctx.fillText(chip.text, cx + chipWidth / 2, 458);
   });
 
   drawButton(ctx, BUTTONS.start, '▶  Light the lantern', hover === 'start', animTime);
-  ctx.fillStyle = 'rgba(219,230,255,0.75)';
-  ctx.font = `500 12.5px ${FONTS.ui}`;
-  ctx.fillText('or press Enter · every level grows a brand-new labyrinth', VIEW.width / 2, 462);
+  ctx.fillStyle = 'rgba(219,230,255,0.85)';
+  ctx.font = `500 14px ${FONTS.ui}`;
+  ctx.fillText('or press Enter · 5 hand-tuned levels, then endless · a new labyrinth every run', VIEW.width / 2, 618);
 }
 
 /** Star rating for a completed level, from oil left and fireflies found. */
@@ -858,47 +902,47 @@ export function starRating(run) {
 function drawEndScreen(ctx, run, meta, animTime, hover) {
   ctx.fillStyle = 'rgba(5,8,24,0.52)';
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.width, VIEW.height);
-  const cardX = 168;
-  const cardY = 40;
-  const cardWidth = 560;
-  const cardHeight = 404;
+  const cardX = 148;
+  const cardY = 138;
+  const cardWidth = 600;
+  const cardHeight = 524;
   drawCard(ctx, cardX, cardY, cardWidth, cardHeight);
   const centreX = cardX + cardWidth / 2;
   ctx.textAlign = 'center';
 
   if (run.won) {
     ctx.fillStyle = PALETTE.exitGlow;
-    ctx.font = `700 13px ${FONTS.ui}`;
-    ctx.fillText('✦  T H E  G A T E  O P E N S  ✦', centreX, cardY + 42);
+    ctx.font = `700 14px ${FONTS.ui}`;
+    ctx.fillText('✦  T H E  G A T E  O P E N S  ✦', centreX, cardY + 48);
     ctx.save();
     ctx.shadowColor = 'rgba(95,242,192,0.7)';
     ctx.shadowBlur = 24;
     ctx.fillStyle = PALETTE.parchment;
-    ctx.font = `700 46px ${FONTS.display}`;
-    ctx.fillText(`Level ${run.levelNumber} Complete!`, centreX, cardY + 92);
+    ctx.font = `700 54px ${FONTS.display}`;
+    ctx.fillText(`Level ${run.levelNumber} Complete!`, centreX, cardY + 108);
     ctx.restore();
     // Stars.
     const stars = starRating(run);
-    ctx.font = `400 40px ${FONTS.ui}`;
+    ctx.font = `400 48px ${FONTS.ui}`;
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < stars ? PALETTE.amberBright : 'rgba(147,165,204,0.35)';
       if (i < stars) {
         ctx.shadowColor = 'rgba(255,190,90,0.8)';
         ctx.shadowBlur = 16;
       }
-      ctx.fillText('★', centreX + (i - 1) * 52, cardY + 140);
+      ctx.fillText('★', centreX + (i - 1) * 60, cardY + 168);
       ctx.shadowBlur = 0;
     }
   } else {
     ctx.fillStyle = PALETTE.danger;
-    ctx.font = `700 13px ${FONTS.ui}`;
-    ctx.fillText('✦  T H E  L I G H T  F A D E S  ✦', centreX, cardY + 42);
+    ctx.font = `700 14px ${FONTS.ui}`;
+    ctx.fillText('✦  T H E  L I G H T  F A D E S  ✦', centreX, cardY + 48);
     ctx.fillStyle = PALETTE.parchment;
-    ctx.font = `700 46px ${FONTS.display}`;
-    ctx.fillText('The oil ran out…', centreX, cardY + 92);
+    ctx.font = `700 54px ${FONTS.display}`;
+    ctx.fillText('The oil ran out…', centreX, cardY + 108);
     ctx.fillStyle = '#c7d4f5';
-    ctx.font = `500 16px ${FONTS.ui}`;
-    ctx.fillText('The labyrinth keeps its secrets — this time.', centreX, cardY + 128);
+    ctx.font = `500 17px ${FONTS.ui}`;
+    ctx.fillText('The labyrinth keeps its secrets — this time.', centreX, cardY + 150);
   }
 
   // Counted run stats grid.
@@ -910,10 +954,10 @@ function drawEndScreen(ctx, run, meta, animTime, hover) {
     { label: 'Oil left', value: `${Math.max(0, Math.ceil(run.oilSeconds))}s` },
     { label: 'Score', value: String(meta.totalScore + run.score) },
   ];
-  const cellWidth = 158;
-  const cellHeight = 62;
+  const cellWidth = 172;
+  const cellHeight = 76;
   const gridX = centreX - (cellWidth * 3 + 16) / 2;
-  const gridY = cardY + 158;
+  const gridY = cardY + 198;
   stats.forEach((stat, index) => {
     const sx = gridX + (index % 3) * (cellWidth + 8);
     const sy = gridY + Math.floor(index / 3) * (cellHeight + 8);
@@ -924,17 +968,17 @@ function drawEndScreen(ctx, run, meta, animTime, hover) {
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = PALETTE.parchmentDim;
-    ctx.font = `700 10px ${FONTS.ui}`;
-    ctx.fillText(stat.label.toUpperCase(), sx + cellWidth / 2, sy + 20);
+    ctx.font = `700 11px ${FONTS.ui}`;
+    ctx.fillText(stat.label.toUpperCase(), sx + cellWidth / 2, sy + 24);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = `800 24px ${FONTS.ui}`;
-    ctx.fillText(stat.value, sx + cellWidth / 2, sy + 48);
+    ctx.font = `800 30px ${FONTS.ui}`;
+    ctx.fillText(stat.value, sx + cellWidth / 2, sy + 60);
   });
 
   if (run.won && run.completionBonus) {
     ctx.fillStyle = PALETTE.amberBright;
-    ctx.font = `700 14px ${FONTS.ui}`;
-    ctx.fillText(`Completion bonus +${run.completionBonus}  ·  next: ${meta.nextLevelName}`, centreX, gridY + cellHeight * 2 + 30);
+    ctx.font = `700 15px ${FONTS.ui}`;
+    ctx.fillText(`Completion bonus +${run.completionBonus}  ·  next: ${meta.nextLevelName}`, centreX, gridY + cellHeight * 2 + 36);
   }
 
   if (run.won) {
@@ -951,15 +995,15 @@ function drawEndScreen(ctx, run, meta, animTime, hover) {
 function drawPauseScreen(ctx, animTime, hover) {
   ctx.fillStyle = 'rgba(5,8,24,0.62)';
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.width, VIEW.height);
-  drawCard(ctx, 248, 128, 400, 232);
+  drawCard(ctx, 228, 262, 440, 276);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.parchment;
-  ctx.font = `700 40px ${FONTS.display}`;
-  ctx.fillText('Paused', VIEW.width / 2, 196);
+  ctx.font = `700 46px ${FONTS.display}`;
+  ctx.fillText('Paused', VIEW.width / 2, 340);
   ctx.fillStyle = '#c7d4f5';
-  ctx.font = `500 15px ${FONTS.ui}`;
-  ctx.fillText('The lantern waits, patient as ever.', VIEW.width / 2, 228);
-  ctx.fillText('P / Esc resume · R restart · M mute · Tab map', VIEW.width / 2, 256);
+  ctx.font = `500 16px ${FONTS.ui}`;
+  ctx.fillText('The lantern waits, patient as ever.', VIEW.width / 2, 378);
+  ctx.fillText('P / Esc resume · R restart · M mute · Tab map', VIEW.width / 2, 406);
   drawButton(ctx, BUTTONS.resume, '▶  Keep exploring', hover === 'resume', animTime);
 }
 
@@ -967,18 +1011,18 @@ function drawPauseScreen(ctx, animTime, hover) {
 function drawMapScreen(ctx, run) {
   ctx.fillStyle = 'rgba(5,8,24,0.78)';
   ctx.fillRect(VIEW.x, VIEW.y, VIEW.width, VIEW.height);
-  drawCard(ctx, 58, 34, 780, 412);
+  drawCard(ctx, 48, 56, 800, 688);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.parchment;
-  ctx.font = `700 30px ${FONTS.display}`;
-  ctx.fillText(`Chart of ${run.definition.name}`, VIEW.width / 2, 80);
+  ctx.font = `700 36px ${FONTS.display}`;
+  ctx.fillText(`Chart of ${run.definition.name}`, VIEW.width / 2, 116);
   ctx.fillStyle = PALETTE.inkDim;
-  ctx.font = `600 13px ${FONTS.ui}`;
+  ctx.font = `600 14px ${FONTS.ui}`;
   ctx.fillText(
-    `${Math.round(exploredFraction(run) * 100)}% explored · the amber dot is you · ◆ is the exit gate · Tab or click to return`,
-    VIEW.width / 2, 104,
+    `${Math.round(exploredFraction(run) * 100)}% explored · amber dot is you · gold trail is your route · ◆ is the exit gate`,
+    VIEW.width / 2, 146,
   );
-  drawMinimap(ctx, run, 108, 122, 680, 292, { large: true });
+  drawMinimap(ctx, run, 88, 170, 720, 530, { large: true });
 }
 
 /**
