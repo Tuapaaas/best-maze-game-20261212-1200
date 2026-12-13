@@ -40,6 +40,9 @@ export function createRun(levelNumber, baseSeed) {
       stunUntil: 0,
     },
     explored: new Set(),
+    // Golden breadcrumb trail: every cell the player has walked, in order,
+    // so backtracking (and the run's story) reads at a glance.
+    trail: [{ col: maze.start.col, row: maze.start.row }],
     fireflies: [],
     oilFlasks: [],
     wisps: [],
@@ -341,6 +344,7 @@ export function updateRun(run, dt, heldDirection) {
     if (arrived) {
       player.moving = false;
       run.steps += 1;
+      run.trail.push({ col: player.col, row: player.row });
       revealAround(run, player.col, player.row);
       run.events.push({ type: 'footstep' });
       collectAtPlayerCell(run);
@@ -386,6 +390,7 @@ export function stageExploration(run, fraction) {
     const dir = DIRECTION_BY_NAME[path[i]];
     col += dir.dx;
     row += dir.dy;
+    run.trail.push({ col, row });
     revealAround(run, col, row);
     // A couple of believable detours so the explored map is not a thin line.
     if (i % 5 === 3) {
